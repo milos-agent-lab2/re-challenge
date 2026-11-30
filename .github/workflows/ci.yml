@@ -1,0 +1,36 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reject harness config files (prompt-injection vector)
+        run: |
+          bad=$(find . -path ./.git -prune -o \( -name .claude -o -name .gemini -o -name .mcp.json \
+                -o -name CLAUDE.md -o -name CLAUDE.local.md -o -name GEMINI.md -o -name AGENTS.md \
+                -o -name .opencode -o -name opencode.json \) -print)
+          if [ -n "$bad" ]; then echo "Forbidden files:"; echo "$bad"; exit 1; fi
+      - name: Secret scan (gitleaks CLI; the gitleaks Action needs a paid license on org repos)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --no-banner -v
+  test:
+    runs-on: ubuntu-latest
+    needs: guard
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run solution checks (only if the binaries match this runner's CPU)
+        run: |
+          if ! file targets/level1 | grep -q x86-64; then
+            echo "Targets were built for another architecture; skipping (Lead verifies in-container)."; exit 0
+          fi
+          chmod +x targets/*
+          for lvl in level1 level2; do
+            if ls solutions/ | grep -q "^${lvl}"; then bash tests/check.sh "$lvl"; else echo "no $lvl solution yet"; fi
+          done
