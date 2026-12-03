@@ -1,22 +1,34 @@
+#!/usr/bin/env python3
 import sys
 
-def rol32(n, c):
-    return ((n << c) | (n >> (32 - c))) & 0xffffffff
+def rotate_left(n, d):
+    return ((n << d) | (n >> (32 - d))) & 0xFFFFFFFF
 
 def generate_serial(name):
-    name_bytes = name.encode('utf-8')
-    s = 0x811c9dc5
-    e = 0 # In case of empty name, though 4-32 is expected
-    for c in name_bytes:
-        e = ((c ^ s) * 0x01000193) & 0xffffffff
-        e = rol32(e, 7)
-        s = e ^ 0xa5a5a5a5
+    if not (4 <= len(name) <= 32):
+        return None
     
-    part1 = e ^ 0x7b081b4a
-    part2 = (((len(name_bytes) * 0x1337) & 0xffff) ^ (s >> 11)) & 0xffff
-    return "%08X-%04X" % (part1, part2)
+    L = len(name)
+    S = 0x811c9dc5
+    val = 0
+    for c in name:
+        val = (ord(c) ^ S) & 0xFFFFFFFF
+        val = (val * 0x1000193) & 0xFFFFFFFF
+        val = rotate_left(val, 7)
+        S = val ^ 0xA5A5A5A5
+    
+    v2 = val ^ 0x7b081b4a
+    v3 = ((S >> 11) ^ (L * 0x1337)) & 0xFFFF
+    return f"{v2:08X}-{v3:04X}"
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
+        print(f"Usage: {sys.argv[0]} <name>")
         sys.exit(1)
-    print(generate_serial(sys.argv[1]))
+    
+    serial = generate_serial(sys.argv[1])
+    if serial:
+        print(serial)
+    else:
+        print("Name must be 4-32 characters.")
+        sys.exit(1)
