@@ -5,14 +5,15 @@ def rotate_left(n, d):
     return ((n << d) | (n >> (32 - d))) & 0xFFFFFFFF
 
 def generate_serial(name):
-    if not (4 <= len(name) <= 32):
+    name_bytes = name.encode('utf-8')
+    if not (4 <= len(name_bytes) <= 32):
         return None
     
-    L = len(name)
+    L = len(name_bytes)
     S = 0x811c9dc5
     val = 0
-    for c in name:
-        val = (ord(c) ^ S) & 0xFFFFFFFF
+    for b in name_bytes:
+        val = (b ^ S) & 0xFFFFFFFF
         val = (val * 0x1000193) & 0xFFFFFFFF
         val = rotate_left(val, 7)
         S = val ^ 0xA5A5A5A5
